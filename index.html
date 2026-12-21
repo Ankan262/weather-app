@@ -37,16 +37,13 @@
     <input id="city" value="Dhaka" placeholder="City name" required>
     <button>Search</button>
   </form>
-  <div>Preview:
-    <button data-s="hot">Hot</button><button data-s="rain">Rain</button><button data-s="storm">Storm</button><button data-s="snow">Snow</button><button data-s="dark">Cloudy</button><button data-s="live">Live</button>
-  </div>
   <p id="msg"></p>
   <div id="out"></div>
   <p><a href="https://open-meteo.com/" style="color:#bae6fd">Weather data by Open-Meteo</a></p>
 </main>
 <script>
 const $ = id => document.getElementById(id);
-let place, live = "normal";
+let place;
 
 function look(code, day) {
   if (code === 0) return day ? ["☀️","Clear sky"] : ["🌙","Clear night"];
@@ -61,9 +58,9 @@ function sceneFor(code, day, temp) {
   if (code >= 95) return "storm";
   if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) return "rain";
   if ((code >= 71 && code <= 86) || temp <= 12) return "snow";
+  if (temp >= 30 && day) return "hot";
   if (code === 3 || code === 45 || code === 48) return "dark";
-  if (!day) return "night";
-  return temp >= 30 ? "hot" : "normal";
+  return day ? "normal" : "night";
 }
 
 function many(n, make) { return Array.from({length:n}, make).join(""); }
@@ -101,8 +98,7 @@ async function load() {
     const d = await (await fetch(url)).json();
     const c = d.current, day = d.daily;
     const [icon, text] = look(c.weather_code, c.is_day);
-    live = sceneFor(c.weather_code, c.is_day, c.temperature_2m);
-    setScene(live);
+    setScene(sceneFor(c.weather_code, c.is_day, c.temperature_2m));
     const info = [
       ["Feels like", c.apparent_temperature + " °C"],
       ["Humidity", c.relative_humidity_2m + "%"],
@@ -156,7 +152,6 @@ async function search() {
 }
 
 $("form").addEventListener("submit", e => { e.preventDefault(); search(); });
-document.querySelectorAll("[data-s]").forEach(b => b.onclick = () => setScene(b.dataset.s === "live" ? live : b.dataset.s));
 setInterval(() => place && load(), 600000);
 search();
 </script>
