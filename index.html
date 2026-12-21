@@ -7,25 +7,26 @@
 <style>
   body { margin:0; min-height:100vh; font-family:system-ui,sans-serif; color:#fff; background:#0f172a; }
   main { max-width:760px; margin:auto; padding:20px; text-align:center; }
-  input,button { padding:12px 18px; border:0; border-radius:999px; font-size:16px; margin:4px; cursor:pointer; }
-  .box { background:#0007; border-radius:20px; padding:18px; margin-top:16px; animation:fade .8s ease; }
+  input,button { padding:10px 16px; border:0; border-radius:999px; font-size:15px; margin:4px; cursor:pointer; }
+  .box { background:#0007; border-radius:20px; padding:18px; margin-top:16px; }
   .icon { font-size:96px; animation:float 3s ease-in-out infinite; }
   .temp { font-size:64px; font-weight:700; }
   .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:10px; }
-  .grid div { background:#ffffff1f; border-radius:14px; padding:12px; }
   svg { width:100%; height:auto; }
   .row { display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid #fff2; }
   #fx { position:fixed; inset:0; z-index:-1; overflow:hidden; }
   .p { position:absolute; top:-40px; animation:fall linear infinite; }
-  .rain { width:2px; height:26px; background:#bfdbfe99; }
-  .sun { position:absolute; top:-70px; right:-70px; width:300px; height:300px; border-radius:50%; background:#fde047; box-shadow:0 0 120px 60px #fbbf24; animation:pulse 4s ease-in-out infinite; }
-  .cloud { position:absolute; left:-200px; font-size:140px; opacity:.3; animation:drift linear infinite; }
+  .rain { width:2px; height:26px; background:#bfdbfe; }
+  .sun { position:absolute; top:-70px; right:-70px; width:260px; height:260px; border-radius:50%; background:#fde047; box-shadow:0 0 100px 50px #fbbf24; animation:pulse 4s ease-in-out infinite; }
+  .small { transform-origin:center; width:170px; height:170px; }
+  .cloud { position:absolute; left:-200px; font-size:140px; opacity:.45; animation:drift linear infinite; }
+  .star { position:absolute; animation:twinkle 2s ease-in-out infinite; }
   .flash { position:absolute; inset:0; background:#fff; opacity:0; animation:flash 6s infinite; }
   @keyframes float { 50% { transform:translateY(-14px); } }
-  @keyframes fade { from { opacity:0; transform:translateY(20px); } }
   @keyframes fall { to { transform:translateY(110vh); } }
   @keyframes pulse { 50% { transform:scale(1.15); } }
   @keyframes drift { to { transform:translateX(130vw); } }
+  @keyframes twinkle { 50% { opacity:.2; } }
   @keyframes flash { 92%,96% { opacity:0; } 94% { opacity:.6; } }
 </style>
 </head>
@@ -37,13 +38,16 @@
     <input id="city" value="Dhaka" placeholder="City name" required>
     <button>Search</button>
   </form>
+  <div>Animation:
+    <button data-s="auto">Auto</button><button data-s="hot">Sunny</button><button data-s="rain">Rain</button><button data-s="storm">Storm</button><button data-s="snow">Snow</button><button data-s="night">Night</button>
+  </div>
   <p id="msg"></p>
   <div id="out"></div>
   <p><a href="https://open-meteo.com/" style="color:#bae6fd">Weather data by Open-Meteo</a></p>
 </main>
 <script>
 const $ = id => document.getElementById(id);
-let place;
+let place, live = "normal", chosen = "auto";
 
 function look(code, day) {
   if (code === 0) return day ? ["☀️","Clear sky"] : ["🌙","Clear night"];
@@ -63,18 +67,21 @@ function sceneFor(code, day, temp) {
   return day ? "normal" : "night";
 }
 
-function many(n, make) { return Array.from({length:n}, make).join(""); }
+const many = (n, make) => Array.from({length:n}, make).join("");
 
 function setScene(s) {
   const colors = { hot:["#f59e0b","#9a3412"], rain:["#1e3a5f","#0f172a"], storm:["#1f1535","#020617"], snow:["#64748b","#1e293b"], dark:["#374151","#030712"], night:["#312e81","#020617"], normal:["#0284c7","#0f172a"] };
   document.body.style.background = `linear-gradient(160deg,${colors[s][0]},${colors[s][1]}) fixed`;
-  const timing = (a,b) => `left:${Math.random()*100}vw;animation-duration:${a+Math.random()*b}s;animation-delay:-${Math.random()*8}s`;
+  const fall = (a,b) => `left:${Math.random()*100}vw;animation-duration:${a+Math.random()*b}s;animation-delay:-${Math.random()*8}s`;
+  const clouds = n => many(n, (_,i) => `<span class="cloud" style="top:${i*18}vh;animation-duration:${25+i*7}s;animation-delay:-${5+i*9}s">☁️</span>`);
   let html = "";
   if (s === "hot") html = '<div class="sun"></div>';
-  if (s === "rain" || s === "storm") html = many(100, () => `<i class="p rain" style="${timing(.6,.6)}"></i>`);
+  if (s === "normal") html = '<div class="sun small"></div>' + clouds(4);
+  if (s === "dark") html = clouds(6);
+  if (s === "night") html = many(70, () => `<span class="star" style="left:${Math.random()*100}vw;top:${Math.random()*100}vh;animation-delay:-${Math.random()*2}s">✦</span>`);
+  if (s === "rain" || s === "storm") html = clouds(4) + many(100, () => `<i class="p rain" style="${fall(.6,.6)}"></i>`);
   if (s === "storm") html += '<div class="flash"></div>';
-  if (s === "snow") html = many(80, () => `<span class="p" style="${timing(5,6)};font-size:${10+Math.random()*22}px">❄</span>`);
-  if (s === "dark" || s === "storm") html += many(5, (_,i) => `<span class="cloud" style="top:${i*18}vh;animation-duration:${30+i*8}s;animation-delay:-${i*11}s">☁️</span>`);
+  if (s === "snow") html = many(80, () => `<span class="p" style="${fall(5,6)};font-size:${10+Math.random()*22}px">❄</span>`);
   $("fx").innerHTML = html;
 }
 
@@ -98,31 +105,26 @@ async function load() {
     const d = await (await fetch(url)).json();
     const c = d.current, day = d.daily;
     const [icon, text] = look(c.weather_code, c.is_day);
-    setScene(sceneFor(c.weather_code, c.is_day, c.temperature_2m));
+    live = sceneFor(c.weather_code, c.is_day, c.temperature_2m);
+    setScene(chosen === "auto" ? live : chosen);
     const info = [
-      ["Feels like", c.apparent_temperature + " °C"],
-      ["Humidity", c.relative_humidity_2m + "%"],
-      ["Wind", c.wind_speed_10m + " km/h"],
-      ["Pressure", c.pressure_msl + " hPa"],
-      ["Max UV", day.uv_index_max[0]],
-      ["Rain chance now", d.hourly.precipitation_probability[0] + "%"],
-      ["Sunrise", day.sunrise[0].slice(11)],
-      ["Sunset", day.sunset[0].slice(11)]
+      ["Feels like", c.apparent_temperature + " °C"], ["Humidity", c.relative_humidity_2m + "%"],
+      ["Wind", c.wind_speed_10m + " km/h"], ["Pressure", c.pressure_msl + " hPa"],
+      ["Max UV", day.uv_index_max[0]], ["Rain chance now", d.hourly.precipitation_probability[0] + "%"],
+      ["Sunrise", day.sunrise[0].slice(11)], ["Sunset", day.sunset[0].slice(11)]
     ];
     const rain = day.precipitation_probability_max[1];
-    const diff = Math.round(day.temperature_2m_max[1] - day.temperature_2m_max[0]);
-    const trend = diff > 0 ? `${diff}° warmer than today` : diff < 0 ? `${-diff}° cooler than today` : "about the same as today";
     $("out").innerHTML = `
       <div class="box">
         <h2>${place.name}, ${place.country}</h2>
         <div class="icon">${icon}</div>
         <div class="temp">${Math.round(c.temperature_2m)}°C</div>
-        <p>${text} · Local time of data: ${c.time.slice(11)}</p>
+        <p>${text}, data time ${c.time.slice(11)}</p>
       </div>
       <div class="box">
         <h3>Tomorrow's prediction</h3>
-        <p>High ${Math.round(day.temperature_2m_max[1])}°C, ${trend}</p>
-        <p>Rain chance ${rain}%. ${rain >= 50 ? "☔ Take an umbrella." : "😎 Umbrella probably not needed."}</p>
+        <p>High ${Math.round(day.temperature_2m_max[1])}°C, rain chance ${rain}%</p>
+        <p>${rain >= 50 ? "☔ Take an umbrella." : "😎 Umbrella probably not needed."}</p>
       </div>
       <div class="box grid">${info.map(([a,b]) => `<div>${a}<br><b>${b}</b></div>`).join("")}</div>
       <div class="box"><h3>Next 24 hours</h3>${graph(d.hourly.time, d.hourly.temperature_2m)}</div>
@@ -145,6 +147,7 @@ async function search() {
     const g = await (await fetch("https://geocoding-api.open-meteo.com/v1/search?count=1&name=" + encodeURIComponent($("city").value))).json();
     if (!g.results) return $("msg").textContent = "City not found";
     place = g.results[0];
+    chosen = "auto";
     await load();
   } catch {
     $("msg").textContent = "Could not load weather. Try again.";
@@ -152,7 +155,12 @@ async function search() {
 }
 
 $("form").addEventListener("submit", e => { e.preventDefault(); search(); });
+document.querySelectorAll("[data-s]").forEach(b => b.onclick = () => {
+  chosen = b.dataset.s;
+  setScene(chosen === "auto" ? live : chosen);
+});
 setInterval(() => place && load(), 600000);
+setScene("normal");
 search();
 </script>
 </body>
