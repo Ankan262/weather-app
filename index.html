@@ -1,49 +1,115 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Weather App</title>
-  <style>
-    body { font-family: system-ui, sans-serif; background: #0f172a; color: #f8fafc; text-align: center; padding: 40px 16px; }
-    input, button { padding: 10px 16px; border-radius: 8px; border: none; font-size: 16px; margin: 4px; }
-    button { background: #38bdf8; cursor: pointer; }
-    #result { font-size: 20px; margin-top: 24px; white-space: pre-line; }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live Weather</title>
+<style>
+  body { margin:0; min-height:100vh; font-family:system-ui,sans-serif; color:#fff; background:linear-gradient(160deg,#1e3a8a,#0f172a) fixed; }
+  main { max-width:760px; margin:auto; padding:20px; text-align:center; }
+  input,button { padding:12px 18px; border:0; border-radius:999px; font-size:16px; margin:4px; }
+  button { cursor:pointer; }
+  .box { background:#0005; border-radius:20px; padding:18px; margin-top:16px; }
+  .icon { font-size:96px; }
+  .temp { font-size:64px; font-weight:700; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:10px; }
+  .grid div { background:#ffffff1f; border-radius:14px; padding:12px; }
+  svg { width:100%; height:auto; }
+  .row { display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid #fff2; }
+</style>
 </head>
 <body>
-  <h1>Weather App</h1>
+<main>
+  <h1>Live Weather</h1>
   <form id="form">
-    <input id="city" placeholder="City name" value="Dhaka" required>
+    <input id="city" value="Dhaka" placeholder="City name" required>
     <button>Search</button>
   </form>
-  <div id="result"></div>
-  <p><a href="https://open-meteo.com/" style="color:#38bdf8">Weather data by Open-Meteo</a></p>
+  <p id="msg"></p>
+  <div id="out"></div>
+  <p><a href="https://open-meteo.com/" style="color:#bae6fd">Weather data by Open-Meteo</a></p>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let place;
 
-  <script>
-    const result = document.getElementById("result");
+function look(code, day) {
+  if (code === 0) return day ? ["☀️","Clear sky","#0284c7"] : ["🌙","Clear night","#312e81"];
+  if (code <= 3) return ["⛅","Cloudy","#475569"];
+  if (code <= 48) return ["🌫️","Fog","#64748b"];
+  if (code <= 67 || (code >= 80 && code <= 82)) return ["🌧️","Rain","#1e40af"];
+  if (code <= 86) return ["❄️","Snow","#0e7490"];
+  return ["⛈️","Thunderstorm","#4c1d95"];
+}
 
-    document.getElementById("form").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const city = document.getElementById("city").value;
-      result.textContent = "Loading...";
-      try {
-        const geo = await (await fetch("https://geocoding-api.open-meteo.com/v1/search?count=1&name=" + encodeURIComponent(city))).json();
-        if (!geo.results) {
-          result.textContent = "City not found";
-          return;
-        }
-        const place = geo.results[0];
-        const data = await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${place.latitude}&longitude=${place.longitude}&current=temperature_2m,relative_humidity_2m,wind_speed_10m`)).json();
-        const now = data.current;
-        result.textContent = `${place.name}, ${place.country}
-Temperature: ${now.temperature_2m} °C
-Humidity: ${now.relative_humidity_2m}%
-Wind: ${now.wind_speed_10m} km/h`;
-      } catch {
-        result.textContent = "Something went wrong. Try again.";
-      }
-    });
-  </script>
+function graph(times, temps) {
+  const min = Math.min(...temps), range = Math.max(...temps) - min || 1;
+  const pts = temps.map((t,i) => [20 + i*26, 110 - (t-min)/range*75]);
+  return `<svg viewBox="0 0 640 140">
+    <polyline fill="none" stroke="#fbbf24" stroke-width="3" points="${pts.join(" ")}"/>
+    ${pts.map(([x,y],i) => i%3 ? "" : `<circle cx="${x}" cy="${y}" r="4" fill="#fff"/>
+      <text x="${x}" y="${y-10}" fill="#fff" font-size="12" text-anchor="middle">${Math.round(temps[i])}°</text>
+      <text x="${x}" y="134" fill="#cbd5e1" font-size="12" text-anchor="middle">${times[i].slice(11)}</text>`).join("")}
+  </svg>`;
+}
+
+async function load() {
+  try {
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${place.latitude}&longitude=${place.longitude}&timezone=auto&forecast_hours=24`
+      + "&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,pressure_msl,weather_code,is_day"
+      + "&hourly=temperature_2m,precipitation_probability"
+      + "&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max";
+    const d = await (await fetch(url)).json();
+    const c = d.current, day = d.daily;
+    const [icon, text, color] = look(c.weather_code, c.is_day);
+    document.body.style.background = `linear-gradient(160deg,${color},#0f172a) fixed`;
+    const info = [
+      ["Feels like", c.apparent_temperature + " °C"],
+      ["Humidity", c.relative_humidity_2m + "%"],
+      ["Wind", c.wind_speed_10m + " km/h"],
+      ["Pressure", c.pressure_msl + " hPa"],
+      ["Max UV", day.uv_index_max[0]],
+      ["Rain chance now", d.hourly.precipitation_probability[0] + "%"],
+      ["Sunrise", day.sunrise[0].slice(11)],
+      ["Sunset", day.sunset[0].slice(11)]
+    ];
+    $("out").innerHTML = `
+      <div class="box">
+        <h2>${place.name}, ${place.country}</h2>
+        <div class="icon">${icon}</div>
+        <div class="temp">${Math.round(c.temperature_2m)}°C</div>
+        <p>${text} · Local time of data: ${c.time.slice(11)}</p>
+      </div>
+      <div class="box grid">${info.map(([a,b]) => `<div>${a}<br><b>${b}</b></div>`).join("")}</div>
+      <div class="box"><h3>Next 24 hours</h3>${graph(d.hourly.time, d.hourly.temperature_2m)}</div>
+      <div class="box"><h3>7-day forecast</h3>${day.time.map((t,i) => `
+        <div class="row">
+          <span>${new Date(t).toLocaleDateString("en-US",{weekday:"short",timeZone:"UTC"})}</span>
+          <span>${look(day.weather_code[i],1)[0]}</span>
+          <span>${Math.round(day.temperature_2m_min[i])}° / ${Math.round(day.temperature_2m_max[i])}°</span>
+        </div>`).join("")}
+      </div>`;
+    $("msg").textContent = "";
+  } catch {
+    $("msg").textContent = "Could not load weather. Try again.";
+  }
+}
+
+async function search() {
+  $("msg").textContent = "Loading...";
+  try {
+    const g = await (await fetch("https://geocoding-api.open-meteo.com/v1/search?count=1&name=" + encodeURIComponent($("city").value))).json();
+    if (!g.results) return $("msg").textContent = "City not found";
+    place = g.results[0];
+    await load();
+  } catch {
+    $("msg").textContent = "Could not load weather. Try again.";
+  }
+}
+
+$("form").addEventListener("submit", e => { e.preventDefault(); search(); });
+setInterval(() => place && load(), 600000);
+search();
+</script>
 </body>
 </html>
