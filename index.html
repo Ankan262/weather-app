@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Weather App</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #0f172a; color: #f8fafc; text-align: center; padding: 40px 16px; }
+    input, button { padding: 10px 16px; border-radius: 8px; border: none; font-size: 16px; margin: 4px; }
+    button { background: #38bdf8; cursor: pointer; }
+    #result { font-size: 20px; margin-top: 24px; white-space: pre-line; }
+  </style>
+</head>
+<body>
+  <h1>Weather App</h1>
+  <form id="form">
+    <input id="city" placeholder="City name" value="Dhaka" required>
+    <button>Search</button>
+  </form>
+  <div id="result"></div>
+  <p><a href="https://open-meteo.com/" style="color:#38bdf8">Weather data by Open-Meteo</a></p>
+
+  <script>
+    const result = document.getElementById("result");
+
+    document.getElementById("form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const city = document.getElementById("city").value;
+      result.textContent = "Loading...";
+      try {
+        const geo = await (await fetch("https://geocoding-api.open-meteo.com/v1/search?count=1&name=" + encodeURIComponent(city))).json();
+        if (!geo.results) {
+          result.textContent = "City not found";
+          return;
+        }
+        const place = geo.results[0];
+        const data = await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${place.latitude}&longitude=${place.longitude}&current=temperature_2m,relative_humidity_2m,wind_speed_10m`)).json();
+        const now = data.current;
+        result.textContent = `${place.name}, ${place.country}
+Temperature: ${now.temperature_2m} °C
+Humidity: ${now.relative_humidity_2m}%
+Wind: ${now.wind_speed_10m} km/h`;
+      } catch {
+        result.textContent = "Something went wrong. Try again.";
+      }
+    });
+  </script>
+</body>
+</html>
