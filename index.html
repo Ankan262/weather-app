@@ -18,7 +18,7 @@
   .p { position:absolute; top:-40px; animation:fall linear infinite; }
   .rain { width:2px; height:26px; background:#bfdbfe; }
   .sun { position:absolute; top:-70px; right:-70px; width:260px; height:260px; border-radius:50%; background:#fde047; box-shadow:0 0 100px 50px #fbbf24; animation:pulse 4s ease-in-out infinite; }
-  .small { transform-origin:center; width:170px; height:170px; }
+  .small { width:170px; height:170px; }
   .cloud { position:absolute; left:-200px; font-size:140px; opacity:.45; animation:drift linear infinite; }
   .star { position:absolute; animation:twinkle 2s ease-in-out infinite; }
   .flash { position:absolute; inset:0; background:#fff; opacity:0; animation:flash 6s infinite; }
@@ -38,16 +38,13 @@
     <input id="city" value="Dhaka" placeholder="City name" required>
     <button>Search</button>
   </form>
-  <div>Animation:
-    <button data-s="auto">Auto</button><button data-s="hot">Sunny</button><button data-s="rain">Rain</button><button data-s="storm">Storm</button><button data-s="snow">Snow</button><button data-s="night">Night</button>
-  </div>
   <p id="msg"></p>
   <div id="out"></div>
   <p><a href="https://open-meteo.com/" style="color:#bae6fd">Weather data by Open-Meteo</a></p>
 </main>
 <script>
 const $ = id => document.getElementById(id);
-let place, live = "normal", chosen = "auto";
+let place, live = "normal";
 
 function look(code, day) {
   if (code === 0) return day ? ["☀️","Clear sky"] : ["🌙","Clear night"];
@@ -106,7 +103,7 @@ async function load() {
     const c = d.current, day = d.daily;
     const [icon, text] = look(c.weather_code, c.is_day);
     live = sceneFor(c.weather_code, c.is_day, c.temperature_2m);
-    setScene(chosen === "auto" ? live : chosen);
+    setScene(live);
     const info = [
       ["Feels like", c.apparent_temperature + " °C"], ["Humidity", c.relative_humidity_2m + "%"],
       ["Wind", c.wind_speed_10m + " km/h"], ["Pressure", c.pressure_msl + " hPa"],
@@ -147,7 +144,6 @@ async function search() {
     const g = await (await fetch("https://geocoding-api.open-meteo.com/v1/search?count=1&name=" + encodeURIComponent($("city").value))).json();
     if (!g.results) return $("msg").textContent = "City not found";
     place = g.results[0];
-    chosen = "auto";
     await load();
   } catch {
     $("msg").textContent = "Could not load weather. Try again.";
@@ -155,10 +151,6 @@ async function search() {
 }
 
 $("form").addEventListener("submit", e => { e.preventDefault(); search(); });
-document.querySelectorAll("[data-s]").forEach(b => b.onclick = () => {
-  chosen = b.dataset.s;
-  setScene(chosen === "auto" ? live : chosen);
-});
 setInterval(() => place && load(), 600000);
 setScene("normal");
 search();
