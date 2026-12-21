@@ -9,16 +9,21 @@
   main { max-width:760px; margin:auto; padding:20px; text-align:center; }
   input,button { padding:12px 18px; border:0; border-radius:999px; font-size:16px; margin:4px; }
   button { cursor:pointer; }
-  .box { background:#0005; border-radius:20px; padding:18px; margin-top:16px; }
-  .icon { font-size:96px; }
+  .box { background:#0005; border-radius:20px; padding:18px; margin-top:16px; animation:fade .8s ease; }
+  .icon { font-size:96px; animation:float 3s ease-in-out infinite; }
   .temp { font-size:64px; font-weight:700; }
   .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:10px; }
   .grid div { background:#ffffff1f; border-radius:14px; padding:12px; }
   svg { width:100%; height:auto; }
   .row { display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid #fff2; }
+  .drop { position:fixed; top:-30px; pointer-events:none; animation:fall linear infinite; }
+  @keyframes float { 50% { transform:translateY(-14px); } }
+  @keyframes fade { from { opacity:0; transform:translateY(20px); } }
+  @keyframes fall { to { transform:translateY(110vh); } }
 </style>
 </head>
 <body>
+<div id="fx"></div>
 <main>
   <h1>Live Weather</h1>
   <form id="form">
@@ -42,6 +47,12 @@ function look(code, day) {
   return ["⛈️","Thunderstorm","#4c1d95"];
 }
 
+function animate(icon) {
+  const symbol = icon === "❄️" ? "❄" : (icon === "🌧️" || icon === "⛈️") ? "💧" : "";
+  $("fx").innerHTML = Array.from({length: symbol ? 40 : 0}, () =>
+    `<span class="drop" style="left:${Math.random()*100}vw;animation-duration:${1+Math.random()*2}s;animation-delay:${Math.random()*2}s">${symbol}</span>`).join("");
+}
+
 function graph(times, temps) {
   const min = Math.min(...temps), range = Math.max(...temps) - min || 1;
   const pts = temps.map((t,i) => [20 + i*26, 110 - (t-min)/range*75]);
@@ -58,11 +69,12 @@ async function load() {
     const url = `https://api.open-meteo.com/v1/forecast?latitude=${place.latitude}&longitude=${place.longitude}&timezone=auto&forecast_hours=24`
       + "&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,pressure_msl,weather_code,is_day"
       + "&hourly=temperature_2m,precipitation_probability"
-      + "&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max";
+      + "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset,uv_index_max";
     const d = await (await fetch(url)).json();
     const c = d.current, day = d.daily;
     const [icon, text, color] = look(c.weather_code, c.is_day);
     document.body.style.background = `linear-gradient(160deg,${color},#0f172a) fixed`;
+    animate(icon);
     const info = [
       ["Feels like", c.apparent_temperature + " °C"],
       ["Humidity", c.relative_humidity_2m + "%"],
@@ -73,12 +85,20 @@ async function load() {
       ["Sunrise", day.sunrise[0].slice(11)],
       ["Sunset", day.sunset[0].slice(11)]
     ];
+    const rain = day.precipitation_probability_max[1];
+    const diff = Math.round(day.temperature_2m_max[1] - day.temperature_2m_max[0]);
+    const trend = diff > 0 ? `${diff}° warmer than today` : diff < 0 ? `${-diff}° cooler than today` : "about the same as today";
     $("out").innerHTML = `
       <div class="box">
         <h2>${place.name}, ${place.country}</h2>
         <div class="icon">${icon}</div>
         <div class="temp">${Math.round(c.temperature_2m)}°C</div>
         <p>${text} · Local time of data: ${c.time.slice(11)}</p>
+      </div>
+      <div class="box">
+        <h3>Tomorrow's prediction</h3>
+        <p>High ${Math.round(day.temperature_2m_max[1])}°C, ${trend}</p>
+        <p>Rain chance ${rain}%. ${rain >= 50 ? "☔ Take an umbrella." : "😎 Umbrella probably not needed."}</p>
       </div>
       <div class="box grid">${info.map(([a,b]) => `<div>${a}<br><b>${b}</b></div>`).join("")}</div>
       <div class="box"><h3>Next 24 hours</h3>${graph(d.hourly.time, d.hourly.temperature_2m)}</div>
